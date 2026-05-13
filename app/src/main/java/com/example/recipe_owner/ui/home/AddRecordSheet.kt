@@ -18,11 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
-
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,13 +60,14 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.recipe_owner.ui.model.AddRecordState
 import com.example.recipe_owner.ui.model.CategoryConfig
+import com.example.recipe_owner.ui.theme.DividerColor
+import com.example.recipe_owner.ui.theme.Purple50
+import com.example.recipe_owner.ui.theme.TextPrimary
+import com.example.recipe_owner.ui.theme.TextSecondary
+import com.example.recipe_owner.ui.theme.TextTertiary
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-
-private val Green50 = Color(0xFFE8F5E9)
-private val TextPrimary = Color(0xFF212121)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,19 +78,72 @@ fun AddRecordForm(
     onDescriptionChange: (String) -> Unit,
     onDataValueChange: (String) -> Unit,
     onPickImage: () -> Unit,
+    onPickCamera: () -> Unit,
     onRemoveImage: (Int) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
     onDateChange: (Long) -> Unit,
-    onTimeChange: (Int, Int) -> Unit
+    onTimeChange: (Int, Int) -> Unit,
+    allCategoryDefs: List<com.example.recipe_owner.ui.model.CategoryDef> = com.example.recipe_owner.ui.model.CategoryConfig.categories,
 ) {
-    val cat = CategoryConfig.categories.find { it.key == addState.selectedCategory } ?: CategoryConfig.categories[0]
+    val cat = allCategoryDefs.find { it.key == addState.selectedCategory } ?: allCategoryDefs[0]
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+
+    var showPhotoSource by remember { mutableStateOf(false) }
 
     val dateFormat = SimpleDateFormat("yyyy年M月d日", Locale.getDefault())
     val displayDate = dateFormat.format(Date(addState.selectedDateMillis))
     val displayTime = String.format(Locale.getDefault(), "%02d:%02d", addState.selectedHour, addState.selectedMinute)
+
+    if (showPhotoSource) {
+        AlertDialog(
+            onDismissRequest = { showPhotoSource = false },
+            title = { Text("添加图片", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showPhotoSource = false; onPickImage() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                                .background(cat.color.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.List, contentDescription = null, tint = cat.color, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text("从相册选择", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                            Text("选择已有的图片", fontSize = 12.sp, color = TextTertiary)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showPhotoSource = false; onPickCamera() },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                                .background(cat.color.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Star, contentDescription = null, tint = cat.color, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text("拍照", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = TextPrimary)
+                            Text("使用相机拍摄照片", fontSize = 12.sp, color = TextTertiary)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showPhotoSource = false }) { Text("取消") } }
+        )
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -137,27 +193,36 @@ fun AddRecordForm(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "添加记录",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Purple50)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "添加记录",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+            }
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "关闭")
+                Icon(Icons.Default.Close, contentDescription = "关闭", tint = TextTertiary)
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CategoryConfig.categories.forEach { c ->
+            allCategoryDefs.forEach { c ->
                 val isSelected = c.key == addState.selectedCategory
                 val bg by animateColorAsState(
-                    targetValue = if (isSelected) c.color else c.color.copy(alpha = 0.1f),
+                    targetValue = if (isSelected) c.color else c.color.copy(alpha = 0.08f),
                     label = c.key
                 )
                 val tc by animateColorAsState(
@@ -166,17 +231,26 @@ fun AddRecordForm(
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .background(bg)
                         .clickable { onCategorySelect(c.key) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text(text = c.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = tc)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = c.emoji, fontSize = 15.sp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = c.label,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tc
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -184,17 +258,19 @@ fun AddRecordForm(
         ) {
             OutlinedButton(
                 onClick = { showDatePicker = true },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(displayDate, fontSize = 13.sp)
+                Text(displayDate, fontSize = 13.sp, color = TextSecondary)
             }
             OutlinedButton(
                 onClick = { showTimePicker = true },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text(displayTime, fontSize = 13.sp)
+                Text(displayTime, fontSize = 13.sp, color = TextSecondary)
             }
         }
 
@@ -207,7 +283,8 @@ fun AddRecordForm(
             placeholder = { Text("例如：${cat.label}内容") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            colors = fieldColors(cat.color)
+            colors = fieldColors(cat.color),
+            shape = RoundedCornerShape(12.dp)
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -219,7 +296,8 @@ fun AddRecordForm(
             placeholder = { Text("添加详细描述...") },
             modifier = Modifier.fillMaxWidth(),
             maxLines = 3,
-            colors = fieldColors(cat.color)
+            colors = fieldColors(cat.color),
+            shape = RoundedCornerShape(12.dp)
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -239,70 +317,77 @@ fun AddRecordForm(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            colors = fieldColors(cat.color)
+            colors = fieldColors(cat.color),
+            shape = RoundedCornerShape(12.dp)
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Button(
-                onClick = onPickImage,
-                colors = ButtonDefaults.buttonColors(containerColor = cat.color.copy(alpha = 0.15f)),
-                modifier = Modifier.height(36.dp)
+                onClick = { showPhotoSource = true },
+                colors = ButtonDefaults.buttonColors(containerColor = cat.color.copy(alpha = 0.1f)),
+                modifier = Modifier.height(40.dp),
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = cat.color)
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("添加图片", fontSize = 13.sp, color = cat.color)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("添加图片", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = cat.color)
             }
         }
 
         if (addState.selectedImageUris.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 addState.selectedImageUris.forEachIndexed { index, uri ->
                     Box {
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current).data(uri).crossfade(true).build(),
                             contentDescription = "预览",
-                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(Green50),
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DividerColor),
                             contentScale = ContentScale.Crop
                         )
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .size(18.dp)
+                                .size(20.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.5f))
                                 .clickable { onRemoveImage(index) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "移除", tint = Color.White, modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.Close, contentDescription = "移除", tint = Color.White, modifier = Modifier.size(13.dp))
                         }
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         Button(
             onClick = onSave,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = cat.color),
             shape = RoundedCornerShape(14.dp),
             enabled = !addState.isLoading && addState.title.isNotBlank()
         ) {
-            Text(if (addState.isLoading) "保存中..." else "保存记录", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(
+                if (addState.isLoading) "保存中..." else "保存记录",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
-
-private val DividerColor = Color(0xFFEEEEEE)
 
 @Composable
 private fun fieldColors(accentColor: Color) = OutlinedTextFieldDefaults.colors(

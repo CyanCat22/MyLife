@@ -13,11 +13,13 @@ import com.example.recipe_owner.ui.model.FoodListState
 import com.example.recipe_owner.ui.model.FoodUiState
 import com.example.recipe_owner.ui.model.LifeUiState
 import com.example.recipe_owner.ui.model.PhotoViewerState
+import com.example.recipe_owner.ui.model.RecordDetailState
 import com.example.recipe_owner.ui.model.TimelineItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -40,41 +42,67 @@ class HomeViewModel(
     private val _addState = MutableStateFlow(AddRecordState())
     val addState: StateFlow<AddRecordState> = _addState.asStateFlow()
 
+    private val _addCameraCaptureUri = MutableStateFlow<Uri?>(null)
+    val addCameraCaptureUri: StateFlow<Uri?> = _addCameraCaptureUri.asStateFlow()
+
     private val _editState = MutableStateFlow(EditFoodState())
     val editState: StateFlow<EditFoodState> = _editState.asStateFlow()
 
     private val _photoViewerState = MutableStateFlow(PhotoViewerState())
     val photoViewerState: StateFlow<PhotoViewerState> = _photoViewerState.asStateFlow()
 
+    private val _detailState = MutableStateFlow(RecordDetailState())
+    val detailState: StateFlow<RecordDetailState> = _detailState.asStateFlow()
+
     private val _cameraCaptureUri = MutableStateFlow<Uri?>(null)
     val cameraCaptureUri: StateFlow<Uri?> = _cameraCaptureUri.asStateFlow()
 
-    val foodListState: StateFlow<FoodListState> = repository.allFoods
-        .map { foods ->
-            val ids = foods.map { it.id }
-            val imageMap = if (ids.isNotEmpty()) repository.getImagesForFoods(ids) else emptyMap()
-            val items = mutableListOf<TimelineItem>()
-            var lastDate = ""
-            for (food in foods) {
-                val dateLabel = formatDateLabel(food.timestamp)
-                if (dateLabel != lastDate) {
-                    items.add(TimelineItem.DateHeader(dateLabel))
-                    lastDate = dateLabel
-                }
-                val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(food.timestamp))
-                items.add(TimelineItem.FoodEntry(food, imageMap[food.id] ?: emptyList(), timeLabel))
+    val foodListState: StateFlow<FoodListState> = combine(
+        repository.allFoods,
+        _lifeState.map { it.searchQuery },
+        _lifeState.map { it.selectedCategory }
+    ) { foods, query, category ->
+        var filtered = foods
+        if (query.isNotBlank()) {
+            filtered = filtered.filter {
+                it.name.contains(query, ignoreCase = true) ||
+                it.description.contains(query, ignoreCase = true) ||
+                it.category.contains(query, ignoreCase = true)
             }
-            FoodListState(
-                timelineItems = items,
-                totalCalories = foods.filter { it.category == "FOOD" }.sumOf { it.calories ?: 0 },
-                recordCount = foods.size
-            )
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = FoodListState()
+        if (category.isNotBlank()) {
+            filtered = filtered.filter { it.category == category }
+        }
+        filtered
+    }.map { foods ->
+        val ids = foods.map { it.id }
+        val imageMap = if (ids.isNotEmpty()) repository.getImagesForFoods(ids) else emptyMap()
+        val dateCounts = mutableMapOf<String, Int>()
+        for (food in foods) {
+            val label = formatDateLabel(food.timestamp)
+            dateCounts[label] = (dateCounts[label] ?: 0) + 1
+        }
+        val items = mutableListOf<TimelineItem>()
+        var lastDate = ""
+        for (food in foods) {
+            val dateLabel = formatDateLabel(food.timestamp)
+            if (dateLabel != lastDate) {
+                items.add(TimelineItem.DateHeader(dateLabel, dateCounts[dateLabel] ?: 0))
+                lastDate = dateLabel
+            }
+            val timeLabel = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(food.timestamp))
+            items.add(TimelineItem.FoodEntry(food, imageMap[food.id] ?: emptyList(), timeLabel))
+        }
+        FoodListState(
+            timelineItems = items,
+            totalCalories = foods.filter { it.category == "FOOD" }.sumOf { it.calories ?: 0 },
+            recordCount = foods.size
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = FoodListState()
+    )
 
     init {
         updateGreeting()
@@ -163,6 +191,16 @@ class HomeViewModel(
 
     fun onAddImageSelected(uri: Uri) {
         _addState.update { it.copy(selectedImageUris = it.selectedImageUris + uri) }
+    }
+
+    fun setAddCameraCaptureUri(uri: Uri) {
+        _addCameraCaptureUri.update { uri }
+    }
+
+    fun onAddCameraCaptured() {
+        val uri = _addCameraCaptureUri.value ?: return
+        onAddImageSelected(uri)
+        _addCameraCaptureUri.update { null }
     }
 
     fun removeAddImage(index: Int) {
@@ -337,6 +375,7 @@ class HomeViewModel(
 
     fun startEdit(food: FoodEntity) {
         viewModelScope.launch {
+            val cal = Calendar.getInstance().apply { timeInMillis = food.timestamp }
             val images = repository.getImagesForFoodSync(food.id)
             _editState.update {
                 EditFoodState(
@@ -347,6 +386,9 @@ class HomeViewModel(
                     editDescription = food.description,
                     editDataValue = food.dataValue,
                     editCategory = food.category,
+                    editDateMillis = food.timestamp,
+                    editHour = cal.get(Calendar.HOUR_OF_DAY),
+                    editMinute = cal.get(Calendar.MINUTE),
                     editExistingImages = images
                 )
             }
@@ -367,6 +409,18 @@ class HomeViewModel(
 
     fun onEditDataValueChange(value: String) {
         _editState.update { it.copy(editDataValue = value) }
+    }
+
+    fun onEditCategoryChange(category: String) {
+        _editState.update { it.copy(editCategory = category) }
+    }
+
+    fun onEditDateChange(millis: Long) {
+        _editState.update { it.copy(editDateMillis = millis) }
+    }
+
+    fun onEditTimeChange(hour: Int, minute: Int) {
+        _editState.update { it.copy(editHour = hour, editMinute = minute) }
     }
 
     fun onEditImageSelected(uri: Uri) {
@@ -404,7 +458,15 @@ class HomeViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
+                val cal = Calendar.getInstance().apply {
+                    timeInMillis = currentEdit.editDateMillis
+                    set(Calendar.HOUR_OF_DAY, currentEdit.editHour)
+                    set(Calendar.MINUTE, currentEdit.editMinute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
                 repository.updateFood(food.id, name, caloriesInt, currentEdit.editDescription, currentEdit.editDataValue, currentEdit.editCategory)
+                repository.touchFood(food.id, cal.timeInMillis)
 
                 for (imgId in currentEdit.imagesToDelete) {
                     val img = currentEdit.editExistingImages.find { it.id == imgId }
@@ -452,6 +514,14 @@ class HomeViewModel(
 
     fun hidePhotoViewer() {
         _photoViewerState.update { PhotoViewerState() }
+    }
+
+    fun showRecordDetail(food: FoodEntity, images: List<FoodImageEntity>) {
+        _detailState.update { RecordDetailState(isVisible = true, food = food, images = images) }
+    }
+
+    fun hideRecordDetail() {
+        _detailState.update { RecordDetailState() }
     }
 
     fun setCameraCaptureUri(uri: Uri) {

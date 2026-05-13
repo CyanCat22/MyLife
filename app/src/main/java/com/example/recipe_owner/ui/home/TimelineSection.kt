@@ -1,10 +1,7 @@
 package com.example.recipe_owner.ui.home
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,22 +25,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -53,56 +43,65 @@ import com.example.recipe_owner.data.FoodEntity
 import com.example.recipe_owner.data.FoodImageEntity
 import com.example.recipe_owner.ui.component.DeleteConfirmDialog
 import com.example.recipe_owner.ui.model.CategoryConfig
-import kotlin.math.abs
-import kotlin.math.roundToInt
-
-private val Green50 = Color(0xFFE8F5E9)
-private val Green400 = Color(0xFF66BB6A)
-private val CategoryFood = Color(0xFF4CAF50)
-private val TextPrimary = Color(0xFF212121)
-private val TextSecondary = Color(0xFF757575)
-private val DividerColor = Color(0xFFE0E0E0)
+import com.example.recipe_owner.ui.theme.DividerColor
+import com.example.recipe_owner.ui.theme.Purple95
+import com.example.recipe_owner.ui.theme.TextPrimary
+import com.example.recipe_owner.ui.theme.TextSecondary
+import com.example.recipe_owner.ui.theme.TextTertiary
 
 @Composable
-fun DateHeaderItem(label: String) {
+fun DateHeaderItem(label: String, count: Int = 0) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)
+            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 4.dp)
     ) {
-        Text(
-            text = label,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = DividerColor
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Purple50.copy(alpha = 0.3f))
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+            if (count > 0) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Purple50.copy(alpha = 0.1f))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "${count}条",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Purple50
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(thickness = 1.dp, color = DividerColor)
     }
 }
-
-private val SwipeThreshold = 150f
 
 @Composable
 fun SwipeToDeleteFoodItem(
     food: FoodEntity,
     images: List<FoodImageEntity>,
     timeLabel: String,
+    onClick: () -> Unit,
     onDelete: () -> Unit,
-    onEdit: () -> Unit,
-    onImageClick: (String) -> Unit
+    onEdit: () -> Unit
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var dragOffset by remember { mutableFloatStateOf(0f) }
-
-    val animatedOffset by animateFloatAsState(
-        targetValue = dragOffset,
-        animationSpec = tween(200),
-        label = "swipeOffset"
-    )
 
     if (showDeleteConfirm) {
         DeleteConfirmDialog(
@@ -115,50 +114,14 @@ fun SwipeToDeleteFoodItem(
         )
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Color(0xFFE8F5E9)),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Icon(
-                Icons.Default.Delete,
-                contentDescription = "删除",
-                modifier = Modifier.padding(end = 24.dp),
-                tint = Color.White
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(animatedOffset.roundToInt(), 0) }
-            //监听事件左滑删除
-//                .pointerInput(Unit) {
-//                    detectHorizontalDragGestures(
-//                        onDragEnd = {
-//                            if (abs(dragOffset) > SwipeThreshold) {
-//                                showDeleteConfirm = true
-//                            }
-//                            dragOffset = 0f
-//                        },
-//                        onDragCancel = { dragOffset = 0f },
-//                        onHorizontalDrag = { _, dragAmount ->
-//                            dragOffset = (dragOffset + dragAmount).coerceIn(-300f, 300f)
-//                        }
-//                    )
-//                }
-        ) {
-            TimelineRecordCard(
-                food = food,
-                images = images,
-                timeLabel = timeLabel,
-                onEdit = onEdit,
-                onImageClick = onImageClick,
-                onDeleteClick = { showDeleteConfirm = true }
-            )
-        }
-    }
+    TimelineRecordCard(
+        food = food,
+        images = images,
+        timeLabel = timeLabel,
+        onClick = onClick,
+        onEdit = onEdit,
+        onDeleteClick = { showDeleteConfirm = true }
+    )
 }
 
 @Composable
@@ -166,164 +129,174 @@ fun TimelineRecordCard(
     food: FoodEntity,
     images: List<FoodImageEntity>,
     timeLabel: String,
+    onClick: () -> Unit,
     onEdit: () -> Unit,
-    onImageClick: (String) -> Unit,
     onDeleteClick: () -> Unit = {}
 ) {
-    val catColor = CategoryConfig.categoryColor(food.category)
-    val catLabel = CategoryConfig.categories.find { it.key == food.category }?.label ?: ""
+    val catColor = com.example.recipe_owner.ui.theme.LocalCategoryColorMap.current[food.category] ?: com.example.recipe_owner.ui.model.CategoryConfig.categoryColor(food.category)
+    val catLabel = com.example.recipe_owner.ui.model.CategoryConfig.categories.find { it.key == food.category }?.label ?: food.category
 
-    Row(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
+    Row(modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(24.dp)
+            modifier = Modifier.width(28.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
-                    .shadow(2.dp, CircleShape)
+                    .size(10.dp)
                     .clip(CircleShape)
-                    .background(
-                        brush = Brush.radialGradient(
-                            colors = listOf(catColor.copy(alpha = 0.9f), catColor),
-                            center = Offset(0.3f, 0.3f),
-                            radius = 0.5f
-                        )
-                    )
+                    .background(catColor)
             )
             Box(
                 modifier = Modifier
-                    .width(1.dp)
-                    .height(if (images.isEmpty()) 60.dp else 130.dp)
-                    .background(Color(0xFFE0E0E0))
+                    .width(2.dp)
+                    .height(if (images.isEmpty()) 70.dp else 140.dp)
+                    .background(DividerColor)
             )
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Card(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).clickable { onClick() },
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = food.name,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = timeLabel,
-                        fontSize = 11.sp,
-                        color = TextSecondary.copy(alpha = 0.5f)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    IconButton(onClick = onEdit, modifier = Modifier.size(26.dp)) {
-                        Icon(Icons.Default.Edit, contentDescription = "编辑", tint = TextSecondary.copy(alpha = 0.2f), modifier = Modifier.size(13.dp))
-                    }
-                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(26.dp)) {
-                        Icon(Icons.Default.Delete, contentDescription = "删除", tint = TextSecondary.copy(alpha = 0.2f), modifier = Modifier.size(13.dp))
-                    }
-                }
-
-                if (food.description.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = food.description,
-                        fontSize = 13.sp,
-                        color = TextSecondary,
-                        lineHeight = 18.sp
-                    )
-                }
-
-                if (food.dataValue.isNotEmpty() || food.calories != null) {
-                    Spacer(modifier = Modifier.height(6.dp))
+            Column {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(catColor)
+                )
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(catColor.copy(alpha = 0.1f))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
-                                text = catLabel,
-                                fontSize = 10.sp,
+                                text = timeLabel,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = catColor.copy(alpha = 0.7f)
+                                color = catColor.copy(alpha = 0.8f)
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
-                        if (food.dataValue.isNotEmpty()) {
-                            Text(
-                                text = food.dataValue,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = catColor
-                            )
+                        Text(
+                            text = food.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = "编辑", tint = TextTertiary, modifier = Modifier.size(15.dp))
                         }
-                        if (food.calories != null) {
-                            if (food.dataValue.isNotEmpty()) Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${food.calories} kcal",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = CategoryFood
-                            )
+                        IconButton(onClick = onDeleteClick, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = "删除", tint = TextTertiary, modifier = Modifier.size(15.dp))
                         }
                     }
-                }
 
-                if (images.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    TimelineImagesRow(images = images, onImageClick = onImageClick)
+                    if (food.description.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = food.description,
+                            fontSize = 13.sp,
+                            color = TextSecondary,
+                            lineHeight = 18.sp
+                        )
+                    }
+
+                    if (food.dataValue.isNotEmpty() || food.calories != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(catColor.copy(alpha = 0.1f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = catLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = catColor.copy(alpha = 0.8f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            if (food.dataValue.isNotEmpty()) {
+                                Text(
+                                    text = food.dataValue,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = catColor
+                                )
+                            }
+                            if (food.calories != null) {
+                                if (food.dataValue.isNotEmpty()) Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${food.calories} kcal",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Green50
+                                )
+                            }
+                        }
+                    }
+
+                    if (images.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        TimelineImagesRow(images = images)
+                    }
                 }
             }
         }
     }
 }
 
+private val Green50 = Color(0xFF4CAF50)
+private val Purple50 = Color(0xFF8B5CF6)
+
 @Composable
 fun TimelineImagesRow(
-    images: List<FoodImageEntity>,
-    onImageClick: (String) -> Unit
+    images: List<FoodImageEntity>
 ) {
+    val context = LocalContext.current
     val maxVisible = if (images.size <= 3) images.size else 2
     val overflowCount = images.size - maxVisible
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         images.take(maxVisible).forEach { img ->
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
+                model = ImageRequest.Builder(context)
                     .data(img.imagePath)
                     .crossfade(true)
                     .build(),
                 contentDescription = null,
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Green50)
-                    .clickable { onImageClick(img.imagePath) },
-                contentScale = ContentScale.Crop
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Purple95),
+                contentScale = ContentScale.Fit
             )
         }
         if (overflowCount > 0) {
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFFF5F5F5))
-                    .clickable { onImageClick(images[0].imagePath) },
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DividerColor),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "+$overflowCount",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextSecondary.copy(alpha = 0.6f)
+                    color = TextTertiary
                 )
             }
         }

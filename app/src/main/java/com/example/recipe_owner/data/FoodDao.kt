@@ -28,6 +28,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_table WHERE id = :id")
     suspend fun getFoodById(id: Int): FoodEntity?
 
+    @Query("SELECT * FROM food_table WHERE name LIKE '%' || :query || '%' OR description LIKE '%' || :query || '%' ORDER BY timestamp DESC")
+    fun searchFoodsFlow(query: String): Flow<List<FoodEntity>>
+
     @Query("SELECT * FROM food_table WHERE name LIKE '%' || :name || '%' ORDER BY timestamp DESC")
     suspend fun searchFoodsByName(name: String): List<FoodEntity>
 
@@ -36,6 +39,9 @@ interface FoodDao {
 
     @Query("SELECT * FROM food_table WHERE timestamp BETWEEN :startOfDay AND :endOfDay ORDER BY timestamp DESC")
     fun getFoodsByDateRange(startOfDay: Long, endOfDay: Long): Flow<List<FoodEntity>>
+
+    @Query("SELECT * FROM food_table WHERE timestamp BETWEEN :startOfDay AND :endOfDay ORDER BY timestamp DESC")
+    suspend fun getFoodsByDateRangeSync(startOfDay: Long, endOfDay: Long): List<FoodEntity>
 
     @Query("UPDATE food_table SET name = :name, calories = :calories, description = :description, dataValue = :dataValue, category = :category WHERE id = :id")
     suspend fun updateFood(id: Int, name: String, calories: Int?, description: String, dataValue: String, category: String)

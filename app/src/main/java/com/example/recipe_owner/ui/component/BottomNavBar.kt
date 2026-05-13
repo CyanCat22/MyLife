@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.recipe_owner.ui.theme.Purple50
+import com.example.recipe_owner.ui.theme.Purple95
+import com.example.recipe_owner.ui.theme.TextSecondary
 
 private data class BottomNavItem(val label: String, val icon: ImageVector)
 
@@ -25,10 +28,6 @@ private val bottomNavItems = listOf(
     BottomNavItem("日历", Icons.Default.DateRange),
     BottomNavItem("我的", Icons.Default.Person)
 )
-
-private val Green50 = Color(0xFFE8F5E9)
-private val Green500 = Color(0xFF4CAF50)
-private val TextSecondary = Color(0xFF757575)
 
 @Composable
 fun BottomNavBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
@@ -45,11 +44,11 @@ fun BottomNavBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
                 },
                 label = { Text(item.label, fontSize = 11.sp) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Green500,
-                    selectedTextColor = Green500,
+                    selectedIconColor = Purple50,
+                    selectedTextColor = Purple50,
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary,
-                    indicatorColor = Green50
+                    indicatorColor = Purple95
                 )
             )
         }

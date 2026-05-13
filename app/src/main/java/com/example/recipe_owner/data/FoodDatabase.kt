@@ -8,13 +8,14 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [FoodEntity::class, FoodImageEntity::class],
-    version = 4
+    entities = [FoodEntity::class, FoodImageEntity::class, CategoryEntity::class],
+    version = 8
 )
 abstract class FoodDatabase : RoomDatabase() {
 
     abstract fun foodDao(): FoodDao
     abstract fun foodImageDao(): FoodImageDao
+    abstract fun categoryDao(): CategoryDao
 
     companion object {
 
@@ -46,6 +47,45 @@ abstract class FoodDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS category_table (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, colorHex TEXT NOT NULL, emoji TEXT NOT NULL)")
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE category_table ADD COLUMN isDeleted INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE category_table ADD COLUMN sortOrder INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP INDEX IF EXISTS index_category_table_key")
+                db.execSQL("CREATE TABLE IF NOT EXISTS category_table_v6 (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, key TEXT NOT NULL, name TEXT NOT NULL, colorHex TEXT NOT NULL, emoji TEXT NOT NULL)")
+                val cursor = db.query("PRAGMA table_info(category_table)")
+                var hasKeyCol = false
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(1) == "key") { hasKeyCol = true; break }
+                }
+                cursor.close()
+                if (hasKeyCol) {
+                    db.execSQL("INSERT INTO category_table_v6 (id, key, name, colorHex, emoji) SELECT id, key, name, colorHex, emoji FROM category_table")
+                } else {
+                    db.execSQL("INSERT INTO category_table_v6 (id, key, name, colorHex, emoji) SELECT id, name, name, colorHex, emoji FROM category_table")
+                }
+                db.execSQL("DROP TABLE category_table")
+                db.execSQL("ALTER TABLE category_table_v6 RENAME TO category_table")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_category_table_key ON category_table(key)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: FoodDatabase? = null
 
@@ -57,7 +97,8 @@ abstract class FoodDatabase : RoomDatabase() {
                     context.applicationContext,
                     FoodDatabase::class.java,
                     "food_database"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                    .fallbackToDestructiveMigration()
                     .build()
 
                 INSTANCE = instance

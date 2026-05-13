@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,11 +28,13 @@ fun HomeScreen(
     lifeState: LifeUiState,
     uiState: FoodUiState,
     foodListState: FoodListState,
+    allCategoryDefs: List<com.example.recipe_owner.ui.model.CategoryDef>,
     onSearchToggle: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
+    onCategorySelect: (String) -> Unit,
+    onRecordClick: (FoodEntity, List<FoodImageEntity>) -> Unit,
     onDeleteFood: (FoodEntity) -> Unit,
     onEditFood: (FoodEntity) -> Unit,
-    onImageClick: (String, List<FoodImageEntity>) -> Unit,
     onFabClick: () -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -53,15 +56,20 @@ fun HomeScreen(
                     greeting = lifeState.greeting,
                     period = lifeState.greetingPeriod,
                     quote = lifeState.quote,
+                    totalCalories = foodListState.totalCalories,
+                    recordCount = foodListState.recordCount,
+                    selectedCategory = lifeState.selectedCategory,
                     isSearchVisible = lifeState.isSearchVisible,
                     searchQuery = lifeState.searchQuery,
+                    allCategoryDefs = allCategoryDefs,
                     onSearchToggle = onSearchToggle,
-                    onSearchQueryChange = onSearchQueryChange
+                    onSearchQueryChange = onSearchQueryChange,
+                    onCategorySelect = onCategorySelect
                 )
             }
 
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 TimelineHeader(recordCount = foodListState.recordCount)
             }
 
@@ -72,14 +80,14 @@ fun HomeScreen(
             } else {
                 itemsIndexed(foodListState.timelineItems) { _, item ->
                     when (item) {
-                        is TimelineItem.DateHeader -> DateHeaderItem(label = item.label)
+                        is TimelineItem.DateHeader -> DateHeaderItem(label = item.label, count = item.count)
                         is TimelineItem.FoodEntry -> SwipeToDeleteFoodItem(
                             food = item.food,
                             images = item.images,
                             timeLabel = item.timeLabel,
+                            onClick = { onRecordClick(item.food, item.images) },
                             onDelete = { onDeleteFood(item.food) },
-                            onEdit = { onEditFood(item.food) },
-                            onImageClick = { path -> onImageClick(path, item.images) }
+                            onEdit = { onEditFood(item.food) }
                         )
                     }
                 }
@@ -91,7 +99,9 @@ fun HomeScreen(
         AddRecordFab(
             onClick = onFabClick,
             visible = fabVisible,
-            modifier = Modifier.align(Alignment.BottomEnd)
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 24.dp, bottom = 90.dp)
         )
     }
 }

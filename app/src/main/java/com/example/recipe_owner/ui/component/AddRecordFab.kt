@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.example.recipe_owner.ui.theme.Purple50
 
 @Composable
 fun AddRecordFab(
@@ -41,12 +42,12 @@ fun AddRecordFab(
 ) {
     var pressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 500f),
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.4f, stiffness = 450f),
         label = "fabScale"
     )
     val fabElevation by animateFloatAsState(
-        targetValue = if (pressed) 4f else 10f,
+        targetValue = if (pressed) 4f else 12f,
         animationSpec = spring(dampingRatio = 0.5f, stiffness = 500f),
         label = "fabElevation"
     )
@@ -59,14 +60,13 @@ fun AddRecordFab(
     ) {
         Box(
             modifier = Modifier
-                .padding(end = 24.dp, bottom = 90.dp)
                 .size(64.dp)
                 .graphicsLayer(scaleX = scale, scaleY = scale)
                 .shadow(fabElevation.dp, CircleShape)
                 .clip(CircleShape)
                 .background(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFF66BB6A), Color(0xFF388E3C)),
+                        colors = listOf(Purple50, Color(0xFF6D28D9)),
                         start = Offset(0f, 0f),
                         end = Offset(200f, 200f)
                     )
@@ -87,7 +87,7 @@ fun AddRecordFab(
                 imageVector = Icons.Default.Add,
                 contentDescription = "添加记录",
                 tint = Color.White,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
     }

@@ -1,6 +1,8 @@
 package com.example.recipe_owner.repository
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.example.recipe_owner.data.FoodDao
 import com.example.recipe_owner.data.FoodEntity
@@ -52,15 +54,36 @@ class FoodRepository(
         foodDao.touchFood(id, System.currentTimeMillis())
     }
 
+    suspend fun touchFood(id: Int, timestamp: Long) {
+        foodDao.touchFood(id, timestamp)
+    }
+
     suspend fun saveImageToInternalStorage(uri: Uri): String? = withContext(Dispatchers.IO) {
         try {
-            val inputStream = appContext.contentResolver.openInputStream(uri) ?: return@withContext null
             val dir = File(appContext.filesDir, "images").apply { mkdirs() }
             val file = File(dir, "${UUID.randomUUID()}.jpg")
-            file.outputStream().use { output ->
-                inputStream.copyTo(output)
+            val maxDimension = 1920
+
+            // Decode bounds first
+            val boundsStream = appContext.contentResolver.openInputStream(uri) ?: return@withContext null
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeStream(boundsStream, null, opts)
+            boundsStream.close()
+
+            val sampleSize = (maxOf(opts.outWidth, opts.outHeight) / maxDimension).coerceAtLeast(1)
+            val srcStream = appContext.contentResolver.openInputStream(uri) ?: return@withContext null
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = BitmapFactory.decodeStream(srcStream, null, decodeOpts)
+            srcStream.close()
+
+            if (bitmap == null) {
+                val fallback = appContext.contentResolver.openInputStream(uri) ?: return@withContext null
+                file.outputStream().use { fallback.copyTo(it) }
+                fallback.close()
+            } else {
+                file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+                bitmap.recycle()
             }
-            inputStream.close()
             file.absolutePath
         } catch (e: Exception) {
             null
@@ -98,8 +121,16 @@ class FoodRepository(
         return foodDao.getAllFoodIds()
     }
 
+    fun searchFoodsFlow(query: String): Flow<List<FoodEntity>> {
+        return foodDao.searchFoodsFlow(query)
+    }
+
     suspend fun searchFoodsByName(name: String): List<FoodEntity> {
         return foodDao.searchFoodsByName(name)
+    }
+
+    suspend fun getFoodsByDateRangeSync(startOfDay: Long, endOfDay: Long): List<FoodEntity> {
+        return foodDao.getFoodsByDateRangeSync(startOfDay, endOfDay)
     }
 
     fun createTempImageUri(): Pair<Uri, File> {

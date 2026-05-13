@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -23,35 +22,54 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.recipe_owner.ui.calendar.CalendarScreen
+import com.example.recipe_owner.ui.calendar.CalendarViewModel
 import com.example.recipe_owner.ui.component.BottomNavBar
 import com.example.recipe_owner.ui.component.EditRecordDialog
 import com.example.recipe_owner.ui.component.PhotoViewerDialog
+import com.example.recipe_owner.ui.component.RecordDetailContent
+import com.example.recipe_owner.ui.profile.ProfileScreen
+import com.example.recipe_owner.ui.profile.ProfileViewModel
 import com.example.recipe_owner.ui.home.AddRecordForm
 import com.example.recipe_owner.ui.home.HomeScreen
 import com.example.recipe_owner.ui.home.HomeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppNavigation(viewModel: HomeViewModel) {
+fun AppNavigation(viewModel: HomeViewModel, calendarViewModel: CalendarViewModel, profileViewModel: ProfileViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val lifeState by viewModel.lifeState.collectAsState()
     val foodListState by viewModel.foodListState.collectAsState()
     val editState by viewModel.editState.collectAsState()
     val photoViewerState by viewModel.photoViewerState.collectAsState()
     val addState by viewModel.addState.collectAsState()
+    val detailState by viewModel.detailState.collectAsState()
+    val calendarUiState by calendarViewModel.uiState.collectAsState()
+    val userCategoryDefs by profileViewModel.userCategoryDefs.collectAsState()
+    val profileUiState by profileViewModel.uiState.collectAsState()
+
+    val allCategoryDefs = remember(userCategoryDefs) {
+        userCategoryDefs
+    }
+    val categoryColorMap = remember(allCategoryDefs) {
+        allCategoryDefs.associate { it.key to it.color }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia()
@@ -63,6 +81,12 @@ fun AppNavigation(viewModel: HomeViewModel) {
         contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         for (uri in uris) viewModel.onAddImageSelected(uri)
+    }
+
+    val addCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        if (success) viewModel.onAddCameraCaptured()
     }
 
     val editImagePickerLauncher = rememberLauncherForActivityResult(
@@ -106,10 +130,14 @@ fun AppNavigation(viewModel: HomeViewModel) {
             onCaloriesChange = viewModel::onEditCaloriesChange,
             onDescriptionChange = viewModel::onEditDescriptionChange,
             onDataValueChange = viewModel::onEditDataValueChange,
+            onCategoryChange = viewModel::onEditCategoryChange,
+            onDateChange = viewModel::onEditDateChange,
+            onTimeChange = viewModel::onEditTimeChange,
             onPickImage = { editImagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onDeleteExistingImage = viewModel::markEditImageForDeletion,
             onSave = viewModel::saveEdit,
-            onDismiss = viewModel::cancelEdit
+            onDismiss = viewModel::cancelEdit,
+            allCategoryDefs = allCategoryDefs
         )
     }
 
@@ -126,39 +154,98 @@ fun AppNavigation(viewModel: HomeViewModel) {
                 onDescriptionChange = viewModel::onAddDescriptionChange,
                 onDataValueChange = viewModel::onAddDataValueChange,
                 onPickImage = { addImagePickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onPickCamera = {
+                    val dir = java.io.File(context.filesDir, "images").apply { mkdirs() }
+                    val file = java.io.File(dir, "camera_${java.util.UUID.randomUUID()}.jpg")
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.fileprovider",
+                        file
+                    )
+                    viewModel.setAddCameraCaptureUri(uri)
+                    addCameraLauncher.launch(uri)
+                },
                 onRemoveImage = viewModel::removeAddImage,
                 onSave = viewModel::saveRecord,
                 onDismiss = viewModel::hideAddRecord,
                 onDateChange = viewModel::setAddDate,
-                onTimeChange = viewModel::setAddTime
+                onTimeChange = viewModel::setAddTime,
+                allCategoryDefs = allCategoryDefs
             )
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            BottomNavBar(selectedTab = lifeState.currentTab, onTabSelected = viewModel::selectTab)
+    if (detailState.isVisible && detailState.food != null) {
+        val currentFood = detailState.food!!
+        val currentImages = detailState.images
+        ModalBottomSheet(
+            onDismissRequest = viewModel::hideRecordDetail,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color.White
+        ) {
+            RecordDetailContent(
+                food = currentFood,
+                images = currentImages,
+                onImageClick = { path -> viewModel.showPhotoViewer(path, currentImages) },
+                onEdit = {
+                    viewModel.hideRecordDetail()
+                    viewModel.startEdit(currentFood)
+                },
+                onDelete = {
+                    viewModel.hideRecordDetail()
+                    viewModel.deleteFood(currentFood)
+                },
+                onDismiss = viewModel::hideRecordDetail
+            )
         }
-    ) { paddingValues ->
-        Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-            when (lifeState.currentTab) {
+    }
+
+    CompositionLocalProvider(com.example.recipe_owner.ui.theme.LocalCategoryColorMap provides categoryColorMap) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            bottomBar = {
+                BottomNavBar(selectedTab = lifeState.currentTab, onTabSelected = viewModel::selectTab)
+            }
+        ) { paddingValues ->
+            Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
+                when (lifeState.currentTab) {
                 0 -> HomeScreen(
                     lifeState = lifeState,
                     uiState = uiState,
                     foodListState = foodListState,
+                    allCategoryDefs = allCategoryDefs,
                     onSearchToggle = viewModel::toggleSearch,
                     onSearchQueryChange = viewModel::setSearchQuery,
+                    onCategorySelect = viewModel::selectCategory,
+                    onRecordClick = viewModel::showRecordDetail,
                     onDeleteFood = viewModel::deleteFood,
                     onEditFood = viewModel::startEdit,
-                    onImageClick = { path, images -> viewModel.showPhotoViewer(path, images) },
                     onFabClick = { viewModel.showAddRecord(lifeState.selectedCategory.ifEmpty { "FOOD" }) }
                 )
                 1 -> PlaceholderScreen("统计", Color(0xFF2196F3))
-                2 -> PlaceholderScreen("日历", Color(0xFF9C27B0))
-                3 -> PlaceholderScreen("我的", Color(0xFFFFC107))
+                2 -> CalendarScreen(
+                    uiState = calendarUiState,
+                    onPreviousMonth = calendarViewModel::previousMonth,
+                    onNextMonth = calendarViewModel::nextMonth,
+                    onDaySelected = calendarViewModel::selectDay
+                )
+                3 -> ProfileScreen(
+                    categories = allCategoryDefs,
+                    uiState = profileUiState,
+                    onAddCategory = profileViewModel::showAddDialog,
+                    onEditCategory = profileViewModel::showEditDialog,
+                    onSaveCategory = profileViewModel::saveCategory,
+                    onDeleteCategory = profileViewModel::deleteCategory,
+                    onMoveCategory = profileViewModel::moveCategory,
+                    onReorderCategories = profileViewModel::reorderCategories,
+                    onDismissDialog = profileViewModel::hideDialog,
+                    onDialogNameChange = profileViewModel::updateDialogName,
+                    onDialogColorChange = profileViewModel::updateDialogColor,
+                    onDialogEmojiChange = profileViewModel::updateDialogEmoji
+                )
             }
         }
+    }
     }
 }
 

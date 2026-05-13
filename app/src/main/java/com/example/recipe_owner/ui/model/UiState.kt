@@ -53,6 +53,9 @@ data class EditFoodState(
     val editDescription: String = "",
     val editDataValue: String = "",
     val editCategory: String = "FOOD",
+    val editDateMillis: Long = System.currentTimeMillis(),
+    val editHour: Int = 0,
+    val editMinute: Int = 0,
     val editNewImageUris: List<Uri> = emptyList(),
     val editExistingImages: List<FoodImageEntity> = emptyList(),
     val imagesToDelete: List<Int> = emptyList()
@@ -62,6 +65,12 @@ data class PhotoViewerState(
     val isVisible: Boolean = false,
     val imagePaths: List<String> = emptyList(),
     val currentIndex: Int = 0
+)
+
+data class RecordDetailState(
+    val isVisible: Boolean = false,
+    val food: FoodEntity? = null,
+    val images: List<FoodImageEntity> = emptyList()
 )
 
 data class FoodListState(
